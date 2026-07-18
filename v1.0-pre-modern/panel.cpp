@@ -20,6 +20,7 @@
 #include "ui.h"
 #include "vector2d.h"
 #include "chatprot.h"
+#include "trace.h"
 #include <stdlib.h>
 #include <math.h>
 
@@ -226,8 +227,9 @@ void CUnitPanelPage::RefreshPanelN(int nPanels) {	// nPanels starts at 0
 }
 	
 
-BOOL CUnitPanelPage::AddPanel(CPanel *newPanel) {	
+BOOL CUnitPanelPage::AddPanel(CPanel *newPanel) {
 	m_panels.AddTail(newPanel);
+	if (g_bTraceMode) TracePanelCommit(newPanel);
 	RefreshLastPanel();
 	return TRUE;
 }
@@ -388,6 +390,8 @@ BOOL CUnitPanelPage::AddLine(UINT id, const char *words, UCHAR mode, CPtrArray *
 		replaceLast = TRUE;
 	}
 
+	if (g_bTraceMode) TracePanelDecision(replaceLast, id, words);
+
 	AddSemantics(newP, words);
 
 	// make a new balloon
@@ -406,6 +410,7 @@ BOOL CUnitPanelPage::AddLine(UINT id, const char *words, UCHAR mode, CPtrArray *
 
 //		if (newP->m_elements.GetCount() <= 1) return TRUE;  // Ignore utterance for now -- won't fit in panel
 		delete newP;
+		if (g_bTraceMode) TracePanelRetry();
 		StartNewPanel();
 		AddLine(id, words, mode, links);
 	} else {

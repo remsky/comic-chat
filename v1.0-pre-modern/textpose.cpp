@@ -12,6 +12,7 @@
 #include "bodycam.h"
 #include "ui.h"
 #include "resource.h"
+#include "trace.h"
 
 extern CChatApp theApp;
 
@@ -125,6 +126,7 @@ void ChatPreSendText(CString &str, int avID) {
 	GetEmotionsFromString(str, emo);
 	CBody *newBody = av->GetBodyFromEmotion(emo);
 	av->UpdateBody(newBody);
+	if (g_bTraceMode) TraceEmotionChoice(av, &emo);
 }
 
 void InitializeEmotionRules() {

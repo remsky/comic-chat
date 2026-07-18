@@ -17,6 +17,7 @@
 #include "balloon.h"
 #include "backdrop.h"
 #include "panel.h"
+#include "trace.h"
 #include <ctype.h>
 #include <stdlib.h>
 #include <math.h>
@@ -64,7 +65,7 @@ int BreakIntoLines(CDC *dc, int maxWidth, char *str, char *starts[], int lengths
 		lineEnd = GetNextEnd(lineEnd);
 		lastLength = thisLength;
 		thisLength = lineEnd - str;
-		CSize dwExtent = dc->GetTextExtent(str, thisLength);
+		CSize dwExtent = TraceGetTextExtent(dc, str, thisLength);
 		if (dwExtent.cx <= maxWidth) {
 			if (!(*lineEnd)) {  // ran over end
 				starts[nLines] = str;
@@ -653,7 +654,7 @@ void CLabel::Draw(CDC *dc, POINT *ul, RECT *dmgArea) {
 	char *starts[30];
 
 	CFont *oldFont = dc->SelectObject(m_fontI->m_font);
-	CSize dwExtent = dc->GetTextExtent(m_str, strlen(m_str));
+	CSize dwExtent = TraceGetTextExtent(dc, m_str, strlen(m_str));
 	int desiredWidth = m_bbox.Right - m_bbox.Left;
 	int nLines = ::BreakIntoLines(dc, desiredWidth, m_str, starts, lengths, widths);
 
@@ -701,7 +702,7 @@ void CPanelElement::GetBBox(RECT *r) {
 int CLabel::BreakIntoLines(CFormatInfo &fInfo) {
 	CDC *dc = GetClientDC();
 	CFont *oldFont = dc->SelectObject(m_fontI->m_font);
-	CSize dwExtent = dc->GetTextExtent(m_str, strlen(m_str));
+	CSize dwExtent = TraceGetTextExtent(dc, m_str, strlen(m_str));
 	int desiredWidth = m_bbox.Right - m_bbox.Left;
 	fInfo.nLines = ::BreakIntoLines(dc, desiredWidth, m_str, fInfo.starts,
 									fInfo.lengths, fInfo.widths);
@@ -728,7 +729,7 @@ int CLabel::BreakIntoLines(CFormatInfo &fInfo) {
 int CLabel::AreaEstimate(int *len, int *lineHeight) {
 	CDC *dc = GetClientDC();
 	CFont *oldFont = dc->SelectObject(m_fontI->m_font);
-	CSize dwExtent = dc->GetTextExtent(m_str, strlen(m_str));
+	CSize dwExtent = TraceGetTextExtent(dc, m_str, strlen(m_str));
 	dc->SelectObject(oldFont);
 	*len = dwExtent.cx;
 	*lineHeight = m_fontI->m_lineHeight;

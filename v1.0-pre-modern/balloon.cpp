@@ -18,6 +18,7 @@
 #include "backdrop.h"
 #include "panel.h"
 #include "url.h"
+#include "trace.h"
 #include <ctype.h>
 #include <stdlib.h>
 #include <math.h>
@@ -57,7 +58,7 @@ void ForceLineBreak(CDC *dc, char *str, int maxWidth, int &length, int &width) {
 	width = length = 0;
 	while (TRUE) {
 		length++;
-		CSize dwExtent = dc->GetTextExtent(str, length);
+		CSize dwExtent = TraceGetTextExtent(dc, str, length);
 		if (str[length] && (dwExtent.cx <= maxWidth)) {
 			width = dwExtent.cx;
 		} else {
@@ -74,7 +75,7 @@ char *FindFurthestLineBreak(CDC *dc, int maxWidth, char *str, int &width) {
 		lastEnd = lineEnd;
 		lineEnd = GetNextEnd(lineEnd);
 		int thisLength = lineEnd - str;
-		CSize dwExtent = dc->GetTextExtent(str, thisLength);
+		CSize dwExtent = TraceGetTextExtent(dc, str, thisLength);
 		if (dwExtent.cx <= maxWidth) {
 			width = dwExtent.cx;
 			if (!(*lineEnd))   // ran over end
@@ -101,7 +102,7 @@ int BreakIntoLines(CDC *dc, int maxWidth, char *str, char *starts[], int lengths
 		lineEnd = GetNextEnd(lineEnd);
 		lastLength = thisLength;
 		thisLength = lineEnd - str;
-		CSize dwExtent = dc->GetTextExtent(str, thisLength);
+		CSize dwExtent = TraceGetTextExtent(dc, str, thisLength);
 		if (dwExtent.cx <= maxWidth) {
 			if (!(*lineEnd)) {  // ran over end
 				starts[nLines] = str;
@@ -598,14 +599,14 @@ void CBalloon::ForTextRuns(CDC *dc, void (*runFunc)(CDC*, CLabel *, int, int, in
 				if (!link || link->m_start >= endIndex) {
 					runLength = endIndex - startIndex;
 					if (runLength) {
-						width = dc->GetTextExtent(start, runLength).cx;
+						width = TraceGetTextExtent(dc, start, runLength).cx;
 						runFunc(dc, this, leftX, baseY, width, dy, start, runLength, NULL);
 					}
 					break;
 				} else {
 					runLength = link->m_start - startIndex;
 					if (runLength) {
-						width = dc->GetTextExtent(start, runLength).cx;
+						width = TraceGetTextExtent(dc, start, runLength).cx;
 						runFunc(dc, this, leftX, baseY, width, dy, start, runLength, NULL);
 					}
 					inLink = TRUE;
@@ -614,15 +615,15 @@ void CBalloon::ForTextRuns(CDC *dc, void (*runFunc)(CDC*, CLabel *, int, int, in
 				if (link->m_start + link->m_length > endIndex) {
 					runLength = m_fInfo->lengths[i];
 					if (runLength) {
-						width = dc->GetTextExtent(start, runLength).cx;
+						width = TraceGetTextExtent(dc, start, runLength).cx;
 						runFunc(dc, this, leftX, baseY, width, dy, start, runLength, link);
 					}
 					break;
 				} else {
 					runLength = (link->m_start + link->m_length) - startIndex;
-					width = dc->GetTextExtent(start, runLength).cx;
+					width = TraceGetTextExtent(dc, start, runLength).cx;
 					if (runLength) {
-						width = dc->GetTextExtent(start, runLength).cx;
+						width = TraceGetTextExtent(dc, start, runLength).cx;
 						runFunc(dc, this, leftX, baseY, width, dy, start, runLength, link);
 					}
 					inLink = FALSE;
@@ -693,7 +694,7 @@ void CLabel::Draw(CDC *dc, POINT *ul, RECT *dmgArea) {
 	char *starts[30];
 
 	CFont *oldFont = dc->SelectObject(m_fontI->m_font);
-	CSize dwExtent = dc->GetTextExtent(m_str, strlen(m_str));
+	CSize dwExtent = TraceGetTextExtent(dc, m_str, strlen(m_str));
 	int desiredWidth = m_bbox.Right - m_bbox.Left;
 	int nLines = ::BreakIntoLines(dc, desiredWidth, m_str, starts, lengths, widths);
 
@@ -741,7 +742,7 @@ void CPanelElement::GetBBox(RECT *r) {
 int CLabel::BreakIntoLines(CFormatInfo &fInfo) {
 	CDC *dc = GetClientDC();
 	CFont *oldFont = dc->SelectObject(m_fontI->m_font);
-	CSize dwExtent = dc->GetTextExtent(m_str, strlen(m_str));
+	CSize dwExtent = TraceGetTextExtent(dc, m_str, strlen(m_str));
 	int desiredWidth = m_bbox.Right - m_bbox.Left;
 	fInfo.nLines = ::BreakIntoLines(dc, desiredWidth, m_str, fInfo.starts,
 									fInfo.lengths, fInfo.widths);
@@ -768,7 +769,7 @@ int CLabel::BreakIntoLines(CFormatInfo &fInfo) {
 int CLabel::AreaEstimate(int *len, int *lineHeight) {
 	CDC *dc = GetClientDC();
 	CFont *oldFont = dc->SelectObject(m_fontI->m_font);
-	CSize dwExtent = dc->GetTextExtent(m_str, strlen(m_str));
+	CSize dwExtent = TraceGetTextExtent(dc, m_str, strlen(m_str));
 	dc->SelectObject(oldFont);
 	*len = dwExtent.cx;
 	*lineHeight = m_fontI->m_lineHeight;
@@ -786,7 +787,7 @@ int CLabel::WidestWord() {
 		if (!*startPtr) break;
 		endPtr = startPtr;
 		while(isprint(*endPtr)) endPtr++;
-		CSize dwExtent = dc->GetTextExtent(startPtr, endPtr - startPtr + 1);
+		CSize dwExtent = TraceGetTextExtent(dc, startPtr, endPtr - startPtr + 1);
 		maxWidth = max(maxWidth, dwExtent.cx);
 		// now set up startPtr for next iteraction
 		if (!*endPtr) break;
@@ -1016,7 +1017,7 @@ char *CLabel::SplitHeight(int height) {
 	CClientDC *dc = GetClientDC();
 
 	CFont *oldFont = dc->SelectObject(m_fontI->m_font);
-	CSize dwExtent = dc->GetTextExtent(m_str, strlen(m_str));
+	CSize dwExtent = TraceGetTextExtent(dc, m_str, strlen(m_str));
 
 	int desiredWidth = m_bbox.Right - m_bbox.Left;
 	int nLines = ::BreakIntoLines(dc, desiredWidth, m_str, starts, lengths, widths);

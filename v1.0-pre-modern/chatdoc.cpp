@@ -39,6 +39,7 @@
 #include "roomlist.h"
 #include "proppage.h"
 #include "textview.h"
+#include "trace.h"
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -1543,7 +1544,7 @@ void CChatDoc::OnUpdateMakeAdmin(CCmdUI* pCmdUI)
 	pCmdUI->Enable(enabled);
 }
 
-void CChatDoc::OnUpdateRemoveAdmin(CCmdUI* pCmdUI) 
+void CChatDoc::OnUpdateRemoveAdmin(CCmdUI* pCmdUI)
 {
 	extern CUserInfo *puiSelf;
 	CUserInfo *pui = GetSingleSelectedMember();
@@ -1551,4 +1552,65 @@ void CChatDoc::OnUpdateRemoveAdmin(CCmdUI* pCmdUI)
 		(ChatGetConnectionStatus() == CX_INCHANNEL);
 	pCmdUI->Enable(enabled);
 
+}
+
+// Trace driver: replays a script through ProcessLine under /trace, then the app exits.
+void TraceRun(CChatDoc *doc) {
+	if (!doc || !TraceOpen(g_traceOutPath)) return;
+	FILE *fp = fopen(g_traceScriptPath, "r");
+	if (!fp) { TraceClose(); return; }
+	CUnitPanelPage::SetUnitPanelWidth(MINUNITPANELWIDTH);
+	CUnitPanelPage::SetUnitPanelHeight(MINUNITPANELHEIGHT);
+	srand(1515);
+	CPage *page = (CPage *) (doc->m_pages.IsEmpty() ? NULL : doc->m_pages.GetTail());
+	TraceEmit("{\"type\":\"header\",\"srand\":1515,\"unitWidth\":%d,\"unitHeight\":%d,\"panelsPerRow\":%d,\"panelsAtStart\":%d}",
+		CUnitPanelPage::GetUnitPanelWidth(), CUnitPanelPage::GetUnitPanelHeight(),
+		CUnitPanelPage::GetUnitPanelsPerRow(), page ? (int) page->m_panels.GetCount() : -1);
+	UINT cast[64];
+	int nCast = 0, seq = 0;
+	char line[1000];
+	while (fgets(line, sizeof(line), fp)) {
+		char *nl = strpbrk(line, "\r\n");
+		if (nl) *nl = '\0';
+		if (line[0] == '#') continue;
+		if (line[0] == '@') {
+			CAvatarX *av = GetAvatar2(line + 1);
+			if (av && nCast < 64) {
+				char escName[256];
+				TraceJsonEscape(line + 1, -1, escName, sizeof(escName));
+				cast[nCast++] = av->m_avatarID;
+				TraceEmit("{\"type\":\"cast\",\"i\":%d,\"name\":\"%s\",\"avatarId\":%u}", nCast, escName, av->m_avatarID);
+			}
+			continue;
+		}
+		const char *text = line;
+		UINT id = 0;
+		const char *angle = strchr(line, '>');
+		if (angle && angle != line) {
+			UINT n = 0;
+			const char *sptr = line;
+			while (sptr < angle && isdigit(*sptr)) n = 10 * n + (*sptr++ - '0');
+			if (sptr == angle && n >= 1 && (int) n <= nCast) {
+				id = cast[n - 1];
+				text = angle + 1;
+				while (*text == ' ') text++;
+			}
+		}
+		if (!id) id = nCast ? cast[0] : MyAvatarID();
+		UCHAR mode = SM_SAY;
+		if (text[0] && text[1] == ';' && strchr("WST", text[0])) {
+			if (text[0] == 'W') mode = SM_WHISPER;
+			else if (text[0] == 'T') mode = SM_THINK;
+			text += 2;
+		}
+		if (!*text) text = "<Brk>";
+		char esc[4096];
+		TraceJsonEscape(text, -1, esc, sizeof(esc));
+		TraceEmit("{\"type\":\"message\",\"seq\":%d,\"speaker\":%u,\"mode\":%d,\"text\":\"%s\"}", seq, id, (int) mode, esc);
+		doc->ProcessLine(id, text, mode, FALSE);
+		seq++;
+	}
+	fclose(fp);
+	TraceEmit("{\"type\":\"end\",\"messages\":%d}", seq);
+	TraceClose();
 }

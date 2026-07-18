@@ -26,6 +26,7 @@ void exitproc(void) {}
 #include "chatView.h"
 #include "chatprot.h"
 #include "version.h"
+#include "trace.h"
 
 #include <direct.h>
 #include <winreg.h>
@@ -278,6 +279,20 @@ BOOL CChatApp::InitInstance()
 	for( iarg=1; iarg<__argc; iarg++ )
 	{
 		if( IsSwitch( __argv[iarg][0] ) )
+		{
+			// /trace <script> <out.jsonl>: headless geometry trace for the web port oracle
+			if (!_stricmp(__argv[iarg]+1, "trace")) {
+				if (iarg+2 < __argc) {
+					strcpy(g_traceScriptPath, __argv[iarg+1]);
+					strcpy(g_traceOutPath, __argv[iarg+2]);
+					g_bTraceMode = TRUE;
+					m_bNoNetwork = TRUE;
+					m_bNoRefresh = TRUE;
+					m_nCmdShow = SW_HIDE;
+					iarg += 2;
+				}
+				continue;
+			}
 			switch( toupper(__argv[iarg][1]) )
 			{
 				case 'C':
@@ -406,6 +421,7 @@ BOOL CChatApp::InitInstance()
 					m_bFPSDisplay = !m_bFPSDisplay;
 					break;
 			}
+		}
 	}
 
 	// compute file paths
@@ -428,6 +444,12 @@ BOOL CChatApp::InitInstance()
 	// Parse command line for standard shell commands, DDE, file open
 	CCommandLineInfo cmdInfo;
 	ParseCommandLine(cmdInfo);
+
+	// Trace args would otherwise be misread as a document to open
+	if (g_bTraceMode) {
+		cmdInfo.m_nShellCommand = CCommandLineInfo::FileNew;
+		cmdInfo.m_strFileName.Empty();
+	}
 
 	// Check to see if launched as OLE server
 	if (cmdInfo.m_bRunEmbedded || cmdInfo.m_bRunAutomated)
@@ -458,6 +480,15 @@ BOOL CChatApp::InitInstance()
 	if(cmdInfo.m_nShellCommand == CCommandLineInfo::FileNew)
 		m_nCmdShow = -1; // added this to fix mfc bug in ProcessShellCommand;
 	SetPrinterResolution();
+
+	// Trace mode: run the script replay headless, then hard-exit past MFC teardown (which heap-faults).
+	if (g_bTraceMode) {
+		if (m_pMainWnd) m_pMainWnd->ShowWindow(SW_HIDE);
+		void TraceRun(CChatDoc *);
+		CFrameWnd *pTraceFrame = (CFrameWnd *) m_pMainWnd;
+		TraceRun(pTraceFrame ? (CChatDoc *) pTraceFrame->GetActiveDocument() : NULL);
+		ExitProcess(0);
+	}
 
 	return TRUE;
 }
